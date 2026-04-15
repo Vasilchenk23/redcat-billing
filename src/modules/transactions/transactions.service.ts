@@ -9,6 +9,7 @@ import { Repository, DataSource, IsNull } from 'typeorm';
 import { HttpService } from '@nestjs/axios';
 import { User } from '../../entities/user.entity.js';
 import { Transaction } from '../../entities/transaction.entity.js';
+import { IdempotencyRecord } from '../../entities/idempotency-record.entity.js';
 import { TransactionType } from '../../enums/transaction-type.enum.js';
 import { TransactionStatus } from '../../enums/transaction-status.enum.js';
 import { Role } from '../../enums/role.enum.js';
@@ -25,8 +26,15 @@ export class TransactionsService {
     private readonly httpService: HttpService,
   ) {}
 
-  async deposit(userId: string, amount: number) {
+  async deposit(userId: string, amount: number, idempotencyKey?: string) {
     return this.dataSource.transaction(async (manager) => {
+      if (idempotencyKey) {
+        const existing = await manager.findOneBy(IdempotencyRecord, {
+          key: idempotencyKey,
+        });
+        if (existing) return existing.response;
+      }
+
       const user = await manager.findOne(User, {
         where: { id: userId },
         lock: { mode: 'pessimistic_write' },
@@ -47,14 +55,33 @@ export class TransactionsService {
 
       const savedTx = await manager.save(transaction);
       this.sendWebhook(savedTx);
+
+      if (idempotencyKey) {
+        await manager.save(IdempotencyRecord, {
+          key: idempotencyKey,
+          response: savedTx,
+        });
+      }
+
       return savedTx;
     });
   }
 
-  async transfer(senderId: string, transferDto: TransferDto) {
+  async transfer(
+    senderId: string,
+    transferDto: TransferDto,
+    idempotencyKey?: string,
+  ) {
     const { amount, recipientEmail, recipientId } = transferDto;
 
     return this.dataSource.transaction(async (manager) => {
+      if (idempotencyKey) {
+        const existing = await manager.findOneBy(IdempotencyRecord, {
+          key: idempotencyKey,
+        });
+        if (existing) return existing.response;
+      }
+
       const sender = await manager.findOne(User, {
         where: { id: senderId },
         lock: { mode: 'pessimistic_write' },
@@ -98,6 +125,14 @@ export class TransactionsService {
 
       const savedTx = await manager.save(transaction);
       this.sendWebhook(savedTx);
+
+      if (idempotencyKey) {
+        await manager.save(IdempotencyRecord, {
+          key: idempotencyKey,
+          response: savedTx,
+        });
+      }
+
       return savedTx;
     });
   }

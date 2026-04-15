@@ -6,6 +6,7 @@ import {
   Body,
   Query,
   Param,
+  Headers,
   UseGuards,
   Request,
 } from '@nestjs/common';
@@ -31,15 +32,31 @@ export class TransactionsController {
   @Post('deposit')
   @ApiOperation({ summary: 'Deposit funds to current account' })
   @ApiResponse({ status: 201, description: 'Deposit successful' })
-  async deposit(@Request() req, @Body() depositDto: DepositDto) {
-    return this.transactionsService.deposit(req.user.userId, depositDto.amount);
+  async deposit(
+    @Request() req,
+    @Body() depositDto: DepositDto,
+    @Headers('x-idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.transactionsService.deposit(
+      req.user.userId,
+      depositDto.amount,
+      idempotencyKey,
+    );
   }
 
   @Post('transfer')
   @ApiOperation({ summary: 'Transfer funds to another user' })
   @ApiResponse({ status: 201, description: 'Transfer successful' })
-  async transfer(@Request() req, @Body() transferDto: TransferDto) {
-    return this.transactionsService.transfer(req.user.userId, transferDto);
+  async transfer(
+    @Request() req,
+    @Body() transferDto: TransferDto,
+    @Headers('x-idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.transactionsService.transfer(
+      req.user.userId,
+      transferDto,
+      idempotencyKey,
+    );
   }
 
   @Get()

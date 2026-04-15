@@ -7,13 +7,13 @@ import cookieParser from 'cookie-parser';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // Validation
+
   app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
 
-  // Cookies
+
   app.use(cookieParser());
 
-  // Swagger
+
   const config = new DocumentBuilder()
     .setTitle('RedCat Billing API')
     .setDescription('Authentication and Billing Management System')
